@@ -1,0 +1,38 @@
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+services:
+  db:
+    image: postgres:15
+    container_name: db
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${DB_USER}", "-d", "${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  web:
+    build: .
+    container_name: web
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - ./:/app
+      - /app/.venv
+    ports:
+      - "8000:8000"
+    command: "python -m uvicorn src.main:app --host 0.0.0.0 --port 8000 --no-access-log"
+
+volumes:
+  db_data:
+    name: db_data
